@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Keko Simülasyon — VEXLUNE STUDIOS</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522;color:#fff;font-family:system-ui,Arial;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.p{background:#101827dc;border:1px solid #ffffff30;border-radius:13px;padding:8px 11px;box-shadow:0 5px 20px #0005;font-size:12px;backdrop-filter:blur(8px)}
+#brand{color:#c7a6ff;font-weight:900;letter-spacing:1.2px;font-size:13px}
+#wanted{color:#ffcf55;font-size:17px;letter-spacing:2px}
+#mission{position:fixed;top:75px;left:10px;max-width:245px;line-height:1.35}
+#toast{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);background:#101827ee;border:1px solid #b99aff;border-radius:14px;padding:12px 16px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none;max-width:85vw}
+#controls{position:fixed;bottom:15px;left:15px;right:15px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#stick{width:116px;height:116px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff66;position:relative;pointer-events:auto}
+#nub{width:46px;height:46px;border-radius:50%;background:#c6a5ffed;position:absolute;left:33px;top:33px;box-shadow:0 3px 14px #0009}
+#buttons{display:grid;grid-template-columns:repeat(2,66px);gap:8px;pointer-events:auto}
+button{border:1px solid #ffffff66;background:#171f32ed;color:white;border-radius:18px;width:66px;height:58px;font-size:11px;font-weight:850;box-shadow:0 4px 12px #0005}
+button:active{transform:scale(.96);background:#6547a1}
+#hint{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);font-size:10px;color:#ffffffd0;background:#101827bb;padding:6px 10px;border-radius:20px;white-space:nowrap}
+#status{position:fixed;top:10px;left:50%;transform:translateX(-50%);color:#fff;font-size:10px;text-align:center;pointer-events:none}
+@media(min-width:800px){#stick{width:130px;height:130px}#nub{left:40px;top:40px}#buttons{grid-template-columns:repeat(2,74px)}button{width:74px;height:64px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="top">
+ <div class="p"><div id="brand">VEXLUNE STUDIOS</div><b>KEKO SİMÜLASYON</b><div style="opacity:.7">Mahalle sürümü 0.2</div></div>
+ <div class="p" style="text-align:right">💵 <b id="money">0</b> TL<br><span id="wanted">☆☆☆☆☆</span><br><span id="policeText">Polis: sakin</span></div>
+</div>
+<div id="mission" class="p">📍 <b>Mahalle görevleri</b><br>🟡 5 ganimet çantasını bul.<br>👮 Dikkat: suç işlerken aranma artar.<br>🤝 NPC'lerle etkileşim kur.</div>
+<div id="status"></div><div id="toast"></div>
+<div id="hint">Joystick ile yürü · Yaklaşınca ETKİLE · Zıpla</div>
+<div id="controls"><div id="stick"><div id="nub"></div></div><div id="buttons"><button id="jump">⬆ ZIPLA</button><button id="act">ETKİLE</button><button id="taunt">SATAŞ</button><button id="run">KOŞ</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=s=>document.querySelector(s), canvas=$('#game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c5e8);scene.fog=new THREE.Fog(0x91c5e8,48,125);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
+scene.add(new THREE.HemisphereLight(0xeaf5ff,0x59644e,2.1));
+const sun=new THREE.DirectionalLight(0xfff1d5,2.8);sun.position.set(-22,35,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.78});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x668957));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function box(w,h,d,c,x,y,z,cast=true){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m}
+box(15,.12,130,0x383e49,0,.07,0,false);
+for(let z=-60;z<65;z+=9)box(.18,.025,4,0xf2dda0,0,.15,z,false);
+for(let x of [-8.2,8.2])box(1,.25,130,0xbcb9ae,x,.18,0,false);
+const buildingColors=[0xd6a77f,0xc3c6c8,0x9eafc2,0xd4c48a,0xb7a3c8,0xd18d83];
+for(let i=0;i<24;i++){let side=i%2?1:-1,z=-56+Math.floor(i/2)*10.2,w=5.5+Math.random()*2.2,h=6+Math.random()*8,x=side*(12+Math.random()*2);
+box(w,h,7,buildingColors[i%buildingColors.length],x,h/2,z);
+box(w+.25,.38,7.3,0x554957,x,h+.15,z);
+for(let yy=1.5;yy<h-1;yy+=1.8)for(let xx=-w/2+1;xx<w/2-.4;xx+=1.8){let win=box(.85,1,.08,0x78b5d2,x+xx,yy,z+3.56,false);win.material.emissive=new THREE.Color(0x142b3a)}
+}
+// sidewalks lamps and trees
+for(let i=0;i<20;i++){let side=i%2?1:-1,z=-58+Math.floor(i/2)*12,x=side*(10+Math.random()*3);
+let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2.3,8),mat(0x72503a));trunk.position.set(x,1.15,z);trunk.castShadow=true;scene.add(trunk);
+let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.45,1),mat(i%2?0x39744b:0x4c8953));crown.position.set(x,3,z);crown.castShadow=true;scene.add(crown);
+if(i%3===0){box(.13,4,.13,0x454954,x+2,2,z,false);let lamp=new THREE.PointLight(0xffe6ad,.35,7);lamp.position.set(x+2,3.8,z);scene.add(lamp)}}
+// character
+function person(shirt=0x59409c,pants=0x242c42){let g=new THREE.Group();let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.37,.65,4,8),mat(shirt));torso.position.y=1.25;torso.castShadow=true;g.add(torso);let head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xd99d73));head.position.y=2.05;head.castShadow=true;g.add(head);let hair=new THREE.Mesh(new THREE.SphereGeometry(.35,10,7,0,Math.PI*2,0,Math.PI/2),mat(0x29232a));hair.position.y=2.19;g.add(hair);for(let x of [-.18,.18]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.2,.62,.23),mat(pants));leg.position.set(x,.38,0);g.add(leg)}scene.add(g);return g}
+const player=person();player.position.set(0,0,9);
+const npcs=[];for(let i=0;i<9;i++){let n=person([0x347d87,0x9b6244,0x4e8c55,0x9b4c68][i%4],0x343a48);n.position.set((i%2?1:-1)*(3.2+Math.random()*2),0,-5-i*7);n.userData={home:n.position.clone(),scared:0};npcs.push(n)}
+// police car
+const police=new THREE.Group();scene.add(police);// Police car model
+const carbody=new THREE.Mesh(new THREE.BoxGeometry(2.1,.7,4),mat(0xf0f1f3));carbody.position.y=.75;police.add(carbody);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(1.45,.55,1.8),mat(0x1d2b43));roof.position.y=1.32;police.add(roof);
+const siren=new THREE.Mesh(new THREE.BoxGeometry(1.1,.18,.35),new THREE.MeshStandardMaterial({color:0xff3344,emissive:0x990011}));siren.position.y=1.68;police.add(siren);
+for(let x of [-.9,.9])for(let z of [-1.25,1.25]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.2,12),mat(0x151515));wh.rotation.z=Math.PI/2;wh.position.set(x,.42,z);police.add(wh)}
+police.position.set(35,0,35);let policeActive=false;
+const loot=[];for(let i=0;i<5;i++){let g=new THREE.Group();let sack=new THREE.Mesh(new THREE.BoxGeometry(.65,.65,.55),mat(0xc58b42));sack.position.y=.4;g.add(sack);let band=new THREE.Mesh(new THREE.BoxGeometry(.7,.12,.6),mat(0xffd75a));band.position.y=.48;g.add(band);g.position.set((i%2?1:-1)*(4.2),0,-8-i*10);scene.add(g);loot.push(g)}
+const moneyEl=$('#money'),wantedEl=$('#wanted'),policeText=$('#policeText'),toast=$('#toast');let money=0,wanted=0,toastTimer,vy=0,onGround=true,heat=0;let input={x:0,y:0},running=false;
+function say(t){toast.textContent=t;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.style.opacity=0,1700)}
+function setWanted(v){wanted=THREE.MathUtils.clamp(v,0,5);wantedEl.textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);policeActive=wanted>0;policeText.textContent=policeActive?'🚨 Polis peşinde':'Polis: sakin';if(policeActive){police.position.set(player.position.x+13,0,player.position.z+17);say('Aranma seviyesi yükseldi! Polis geliyor!')}}
+function nearestNPC(){let best=null,d=3.2;for(let n of npcs){let q=n.position.distanceTo(player.position);if(q<d){best=n;d=q}}return best}
+function interact(){let near=nearestNPC();let li=loot.find(l=>l.visible&&l.position.distanceTo(player.position)<3.2);
+ if(li){li.visible=false;money+=120;moneyEl.textContent=money;setWanted(wanted+1);say('Ganimet alındı: +120 TL · Aranma arttı');return}
+ if(near){say('Mahalleliyle selamlaştın. Herkesin sınırlarına saygı duy!');return}
+ say('Yakında etkileşime geçilecek bir şey yok.')}
+function taunt(){let n=nearestNPC();if(!n){say('Yakında kimse yok.');return}n.userData.scared=4;setWanted(wanted+1);say('Tartışma çıktı! Mahalleli uzaklaşıyor, polis dikkat kesildi.')}
+function jump(){if(onGround){vy=7.4;onGround=false}}
+$('#jump').onpointerdown=e=>{e.preventDefault();jump()};$('#act').onpointerdown=e=>{e.preventDefault();interact()};$('#taunt').onpointerdown=e=>{e.preventDefault();taunt()};$('#run').onpointerdown=e=>{e.preventDefault();running=true};$('#run').onpointerup=()=>running=false;$('#run').onpointercancel=()=>running=false;
+const stick=$('#stick'),nub=$('#nub');let active=false,center={x:0,y:0};stick.onpointerdown=e=>{active=true;stick.setPointerCapture(e.pointerId);let r=stick.getBoundingClientRect();center={x:r.left+r.width/2,y:r.top+r.height/2};moveStick(e)};stick.onpointermove=e=>{if(active)moveStick(e)};
+function moveStick(e){let dx=e.clientX-center.x,dy=e.clientY-center.y,l=Math.hypot(dx,dy),max=42;if(l>max){dx*=max/l;dy*=max/l}input.x=dx/max;input.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+function reset(){active=false;input={x:0,y:0};nub.style.transform='translate(0,0)'}stick.onpointerup=reset;stick.onpointercancel=reset;
+const clock=new THREE.Clock();let lastWanted=0;
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.035),speed=running?10:6.5;let f=-input.y,s=input.x;
+player.position.x+=s*speed*dt;player.position.z-=f*speed*dt;player.position.x=THREE.MathUtils.clamp(player.position.x,-5.7,5.7);player.position.z=THREE.MathUtils.clamp(player.position.z,-62,15);
+if(Math.abs(f)+Math.abs(s)>.08)player.rotation.y=Math.atan2(s,f);
+vy-=18*dt;player.position.y+=vy*dt;if(player.position.y<=0){player.position.y=0;vy=0;onGround=true}
+npcs.forEach(n=>{if(n.userData.scared>0){n.userData.scared-=dt;let away=n.position.clone().sub(player.position).normalize();n.position.addScaledVector(away,dt*3.2)}else n.position.lerp(n.userData.home,.3*dt)});
+if(policeActive){let target=new THREE.Vector3(player.position.x+4,0,player.position.z+6);let dir=target.sub(police.position);if(dir.length()>1.8){police.position.addScaledVector(dir.normalize(),dt*(3.2+wanted*.65));police.lookAt(player.position.x,0,player.position.z)}
+if(police.position.distanceTo(player.position)<2.3){money=Math.max(0,money-80);moneyEl.textContent=money;setWanted(0);police.position.set(35,0,35);say('Polis seni yakaladı! 80 TL ceza ödedin.');}
+if(wanted>0&&Date.now()-lastWanted>18000){lastWanted=Date.now();setWanted(wanted-1);if(wanted===0){police.position.set(35,0,35);say('Aranma seviyesi sıfırlandı.')} }
+}
+const target=new THREE.Vector3(player.position.x,player.position.y+2.6,player.position.z+8);camera.position.lerp(target,.09);camera.lookAt(player.position.x,player.position.y+1,player.position.z-3.5);
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
